@@ -1,0 +1,12 @@
+{
+  "name": "Pure Skills",
+  "version": "1.0.0",
+  "skills": [
+    {
+      "id": "scrape-the-soul",
+      "name": "Scrape the Soul",
+      "path": "skills/scrape-the-soul/SKILL.md",
+      "description": "Extracts character personality matrices and compiles SOUL.md files."
+    }
+  ]
+}
