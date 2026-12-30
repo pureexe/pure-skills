@@ -1,23 +1,33 @@
+```markdown
 ---
 name: wan-2.2
-description: Generate videos locally using Wan2.2-TI2V-5B (text-to-video and image-to-video) via Singularity and Diffusers.
+description: Generate videos locally using Wan 2.2 (TI2V-5B, T2V-A14B, and I2V-A14B) via Singularity and Diffusers.
 ---
 
-# Wan 2.2 TI2V-5B (Local Singularity)
+# Wan 2.2 (Local Singularity)
 
-Use the local Singularity container and model weights to run `WanPipeline` (text-to-video) or `WanImageToVideoPipeline` (image-to-video).
+Use the local Singularity container and model weights to run `WanPipeline` (text-to-video) or `WanImageToVideoPipeline` (image-to-video). **Select the model weight that matches the task and available VRAM.**
 
-## Paths
+## Paths & Model Selection
 - **Container:** `/pure/f1/singularity/wan-2.2.sif`
-- **Model weights:** `/pure/f1/models/wan2.2-ti2v-5b-diffusers`
 - **Docs:** `https://huggingface.co/docs/diffusers/en/api/pipelines/wan`
 
+| Model Weight Path | Pipeline Class | Best For |
+|---|---|---|
+| `/pure/f1/models/wan2.2-ti2v-5b-diffusers` | `WanPipeline` or `WanImageToVideoPipeline` | Fast prototyping, lower VRAM (fits easily on 24GB GPUs), or unified T2V/I2V tasks. |
+| `/pure/f1/models/wan2.2-t2v-a14b-diffusers` | `WanPipeline` | Highest quality **text-to-video** generation (requires more VRAM/offloading). |
+| `/pure/f1/models/wan2.2-i2v-a14b-diffusers` | `WanImageToVideoPipeline` | Highest quality **image-to-video** generation (requires more VRAM/offloading). |
+
+*(Note: Keep the exact directory spelling `wan2.2-i2v-a14b-diffusers` when mounting.)*
+
 ## Execution Command
-Run Python scripts inside the container with GPU access (`--nv`):
+Bind only the selected model directory to `/models/wan2.2` and run with `--nv`:
 
 ```bash
+MODEL_DIR="/pure/f1/models/wan2.2-t2v-a14b-diffusers"  # Pick matching path from table above
+
 singularity exec --nv \
-  -B /pure/f1/models/wan2.2-ti2v-5b-diffusers:/models/wan2.2 \
+  -B "${MODEL_DIR}:/models/wan2.2" \
   -B $(pwd):/work \
   /pure/f1/singularity/wan-2.2.sif \
   python3 /work/run_wan.py
@@ -78,8 +88,9 @@ export_to_video(output, "/work/output.mp4", fps=24)
 
 ## Agent Notes
 
-* **VRAM:** Keep `pipe.enable_model_cpu_offload()` enabled for 24GB GPUs; add `pipe.vae.enable_tiling()` if decoding causes OOM.
-* **Dimensions & Frames:** Keep `height` and `width` divisible by `32` (720p-class default for TI2V-5B is `704x1280` or `1280x704`). Keep `num_frames` in `4k + 1` form (e.g., `49` ≈ 2s, `81` ≈ 3.4s, `121` ≈ 5s at 24 fps).
+* **Selection rule:** Default to `wan2.2-t2v-a14b-diffusers` for final T2V and `wan2.2-i2v-a14b-diffusers` for final I2V when GPU memory permits. Use `wan2.2-ti2v-5b-diffusers` for quick drafts or constrained VRAM.
+* **VRAM:** Keep `pipe.enable_model_cpu_offload()` enabled; for A14B models on single GPUs, add `pipe.vae.enable_tiling()` if decoding causes OOM.
+* **Dimensions & Frames:** Keep `height` and `width` divisible by `32` (default `704x1280` or `1280x704`) and `num_frames` in `4k + 1` form (`49`, `81`, `121`).
 * **Offline:** Always load from `/models/wan2.2` (do not fetch from Hugging Face Hub).
 * **Inputs/Outputs:** Read and write all files inside the bound `/work` directory.
-* **API check:** If a class or parameter differs in the container's `diffusers` version, inspect `inspect.signature(pipe.__call__)` inside the container before guessing.
+* **API check:** If a parameter differs in the container's `diffusers` version, inspect `inspect.signature(pipe.__call__)` inside the container before guessing.
